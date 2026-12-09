@@ -579,9 +579,9 @@ function App() {
                 </div>
             </div>
             <p className="footer-credit">
-                © {new Date().getFullYear()} <a href="https://willsekanem.vercel.app" target="_blank" rel="noopener noreferrer">Wills Ekanem</a>
+                © {new Date().getFullYear()} <a href="https://willsekanem.vercel.app" target="_blank" rel="noopener noreferrer">me</a>
                 <span aria-hidden="true"> · </span>
-                <a href="mailto:ekanemwills1@gmail.com">ekanemwills1@gmail.com</a>
+                <a href="mailto:ekanemwills1@gmail.com">mailto:me</a>
             </p>
         </footer>
         {notice && <div role="status" className="toast">{notice}
