@@ -5,7 +5,7 @@ if(!host||!/^127\.0\.0\.1:\d+$|^localhost:\d+$/.test(host))throw Error('Local Fi
 const project='demo-heartbreakhotel';const base=`http://${host}/v1/projects/${project}/databases/(default)/documents`;
 function jwt(uid){const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return `${encode({alg:'none',typ:'JWT'})}.${encode({aud:project,iss:`https://securetoken.google.com/${project}`,sub:uid,user_id:uid,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,firebase:{sign_in_provider:'anonymous',identities:{}}})}.`}
 function field(v){if(typeof v==='string')return {stringValue:v};if(typeof v==='number')return {integerValue:String(v)};if(Array.isArray(v))return {arrayValue:{values:v.map(field)}};return {mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,v])=>[k,field(v)]))}}}
-async function write(path,data,uid,ok=true,timestamp=false){const headers={'Content-Type':'application/json',...(uid?{Authorization:`Bearer ${jwt(uid)}`}:{})};const response=await fetch(base+':commit',{method:'POST',headers,body:JSON.stringify({writes:[{update:{name:`projects/${project}/databases/(default)/documents/${path}`,fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,field(v)]))},...(timestamp?{updateTransforms:[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}]}:{})}]})});const body=await response.text();assert.equal(response.status,ok?200:403,`${path}: ${body}`)}
+async function write(path,data,uid,ok=true,timestamp=false,timeField='createdAt'){const headers={'Content-Type':'application/json',...(uid?{Authorization:`Bearer ${jwt(uid)}`}:{})};const response=await fetch(base+':commit',{method:'POST',headers,body:JSON.stringify({writes:[{update:{name:`projects/${project}/databases/(default)/documents/${path}`,fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,field(v)]))},...(timestamp?{updateTransforms:[{fieldPath:timeField,setToServerValue:'REQUEST_TIME'}]}:{})}]})});const body=await response.text();assert.equal(response.status,ok?200:403,`${path}: ${body}`)}
 async function read(path,uid,ok=true){const r=await fetch(base+'/'+path,{headers:uid?{Authorization:`Bearer ${jwt(uid)}`}:{}});assert.equal(r.status,ok?200:403,`${path}: ${await r.text()}`)}
 const story=(id,uid)=>({id,uid,author:'hotel.guest',title:'A new beginning',body:'A sufficiently long story.',tag:'Healing era',score:0,comments:[],votes:{}});
 await write('stories/test-one',story('test-one','alice'),null,false,true);
@@ -52,4 +52,11 @@ await write('stories/demo-1',story('demo-1','alice'),'alice',false,true);
 await write('votes/alice_story_demo-1',{uid:'alice',storyId:'demo-1',targetId:'demo-1',kind:'story',value:1},'alice');
 await write('votes/alice_comment_r1',{uid:'alice',storyId:'demo-1',targetId:'r1',kind:'comment',value:1},'alice');
 await write('votes/alice_comment_r1',{uid:'alice',storyId:'demo-2',targetId:'r1',kind:'comment',value:1},'alice',false);
+// Presence exposes no profile data and accepts only self-owned server-time heartbeats.
+await write('presence/alice',{uid:'alice'},'alice',true,true,'lastSeen');
+await read('presence/alice','bob');
+await read('presence/alice',null,false);
+await write('presence/alice',{uid:'alice'},'bob',false,true,'lastSeen');
+await write('presence/alice',{uid:'alice',lastSeen:12345},'alice',false);
+await write('presence/alice',{uid:'alice',email:'private@example.invalid'},'alice',false,true,'lastSeen');
 console.log('PASS: story ownership, immutable content, vote ownership/toggling, replies, cross-story isolation, private profiles and reports.');

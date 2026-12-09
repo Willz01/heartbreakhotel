@@ -11,6 +11,15 @@ service cloud.firestore {
    return (storyId == 'demo-1' && id == 'r1') || (storyId == 'demo-2' && id == 'r2') ||
     get(/databases/$(database)/documents/comments/$(id)).data.storyId == storyId;
   }
+  match /presence/{uid} {
+   allow read: if signedIn();
+   allow create, update: if signedIn() && request.auth.uid == uid
+    && request.resource.data.keys().hasAll(['uid','lastSeen'])
+    && request.resource.data.keys().hasOnly(['uid','lastSeen'])
+    && request.resource.data.uid == uid
+    && request.resource.data.lastSeen == request.time;
+   allow delete: if signedIn() && request.auth.uid == uid;
+  }
   match /profiles/{uid} {
    allow read: if signedIn() && request.auth.uid == uid;
    allow create, update: if signedIn() && request.auth.uid == uid

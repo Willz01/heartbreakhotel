@@ -42,3 +42,8 @@ Lovometer is a self-reported reflection, not a scientific compatibility predicto
 ## Lovometer image downloads
 
 `LoveResultCard.tsx` renders the entire visible result as one responsive, self-contained SVG (including nicknames, percentage, five ratings and descriptions, guidance, background and disclaimer). Download rasterizes that exact graphic to a PNG at 3× resolution, entirely in the browser. The Save button is outside the exported artwork. No inputs or images are uploaded. System fonts and explicit SVG attributes keep the browser view and downloaded image consistent without external font/image requests. Five dimensions and score guidance are shared in `lovometer-model.ts`.
+
+
+## Online count
+
+A small label beneath the hero buttons counts Firebase identities active in the previous 90 seconds. Anonymous visitors get a Firebase guest identity automatically. Visible tabs send a server-timestamp heartbeat every 30 seconds; background or closed tabs expire from the count. Multiple tabs sharing an identity count once. Counts include activity across all app sections, and no fabricated baseline is used. Cache-only/offline data is not displayed as a live count. Presence rules permit only self-owned heartbeats with a server timestamp; records contain no names or emails. Deploy the updated Firestore rules before publishing this feature. Old presence documents are excluded from queries; a scheduled cleanup or TTL policy can be added if retention becomes significant. This is an approximate active-account count, not a measure of unique human visitors.

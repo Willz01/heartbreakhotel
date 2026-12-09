@@ -17,7 +17,6 @@ import {
     Flag
 } from 'lucide-react';
 import {
-    signInAnonymously,
     createUserWithEmailAndPassword,
     EmailAuthProvider,
     linkWithCredential,
@@ -45,6 +44,8 @@ import './style.css';
 import {LoveResultCard} from './LoveResultCard';
 import {dimensions} from './lovometer-model';
 import {starterAuthor} from './starter-authors';
+import {useOnlinePresence} from './useOnlinePresence';
+import {ensureSession} from './auth-session';
 import {watchStories, saveVote, saveReply, type Story, type Reply} from './community';
 
 const seed: Story[] = [{
@@ -146,6 +147,7 @@ function useStored<T, >(key: string, initial: T) {
 }
 
 function App() {
+    const onlinePresence=useOnlinePresence();
     const [stories, setStories] = useState<Story[]>(seed);
     const [saved, setSaved] = useStored<string[]>('hbh-saved', []);
     const [guest] = useStored('hbh-guest', crypto.randomUUID());
@@ -209,8 +211,7 @@ function App() {
     }
 
     async function identity() {
-        await auth.authStateReady();
-        return auth.currentUser?.uid || (await signInAnonymously(auth)).user.uid
+        return (await ensureSession()).uid
     }
 
     async function vote(s: Story, value: number, comment?: Reply) {
@@ -352,6 +353,10 @@ function App() {
                         }}><Ghost size={19}/> Continue as a ghost
                         </button>
                     </div>
+                    <p className="online-presence" role="status" aria-live="polite" title="Active browser accounts seen in the last 90 seconds. Multiple tabs on the same account count once.">
+                        <span className={'online-dot'+(onlinePresence.count===null?' is-unavailable':'')} aria-hidden="true"/>
+                        {onlinePresence.count===null?(onlinePresence.unavailable?'Online count unavailable':'Checking who’s here…'):<><strong>{onlinePresence.count.toLocaleString()}</strong> {onlinePresence.count===1?'person here right now':'people here right now'}</>}
+                    </p>
                     <div className="social-proof">
                         <div className="avatar-stack">{[0, 1, 2, 3].map(n => <Avatar n={n} size={33} key={n}/>)}</div>
                         <span>No perfect people.<br/><strong>Just really good company.</strong></span></div>

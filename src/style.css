@@ -1963,3 +1963,18 @@ footer.site-footer {
     }
 }
 .author-name{background:none;border:0;padding:0;text-align:left;font:inherit;font-weight:600;cursor:pointer;color:inherit}.author-name:hover{text-decoration:underline;text-underline-offset:3px}.story-meta .author-name{font-size:12px}.reply-author{display:flex;align-items:center;gap:8px}.reply-author .author-name{font-size:12px;padding:0}.persona-name{overflow-wrap:anywhere}
+
+.hero-centered .hero-copy > .online-presence {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 20px auto 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #786582;
+}
+.online-presence strong {color:#7544d5;font-weight:700}
+.online-dot {width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#51976a;box-shadow:0 0 0 4px #51976a18;margin-right:3px}
+.online-dot.is-unavailable {background:#9e8fab;box-shadow:none}
