@@ -2021,3 +2021,12 @@ footer.site-footer {
         gap: 22px;
     }
 }
+
+/* Safari focus zoom is triggered by form controls rendered below 16px. */
+@media (max-width: 1024px), (pointer: coarse) {
+    :root input,
+    :root textarea,
+    :root select {
+        font-size: max(16px, 1rem);
+    }
+}
