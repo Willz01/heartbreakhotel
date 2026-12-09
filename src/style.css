@@ -1033,7 +1033,7 @@ form.panel {
     background: #e8edc8;
     border: 1.5px solid var(--ink);
     border-radius: 12px;
-    padding: 20px;
+    padding: 25px;
     line-height: 1.8;
     margin-bottom: 25px
 }
@@ -1512,7 +1512,7 @@ footer.site-footer {
 .footer-wordmark {
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: clamp(20px, 4.2vw, 64px);
+    font-size: clamp(20px, 4.2vw, 40px);
     letter-spacing: -3px;
     line-height: 1
 }
