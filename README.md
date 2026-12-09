@@ -65,3 +65,7 @@ Deploy the updated rules BEFORE publishing the frontend. The rules emulator suit
 User-facing failures go through `user-errors.ts`, which maps common authentication, network and service failures to plain-language messages. Raw SDK messages, internal paths and error codes are never displayed. Deliberately authored input-validation messages use `UserInputError` and remain specific. Diagnostics log only the action and sanitized code to the developer console, without raw request data, emails or passwords. New notices reset the previous timer so older notices cannot immediately dismiss a newer error.
 
 Votes use transactions to toggle the saved value, with immediate visual feedback, duplicate-click protection and rollback on failure. A failed comments listener no longer stops an independent vote snapshot from updating the display. This client behavior still depends on the deployed ownership and starter-story rules; a denied backend write is reported as a friendly unavailable message rather than treated as success.
+
+## Theme
+
+The navigation sun/moon control switches light and dark palettes and persists an explicit choice in `hbh-theme`. Until a choice is made, the app follows the device theme, including live system changes. A small head initializer applies the preference before the app loads; storage failures do not prevent the toggle from working. Theme changes sync across tabs. The Lovometer's self-contained result SVG uses a matching palette, so its downloaded PNG matches the selected theme too.

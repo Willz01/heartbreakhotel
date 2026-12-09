@@ -14,6 +14,8 @@ import {
     Sparkles,
     Ghost,
     LogOut,
+    Moon,
+    Sun,
     Flag,
     Share2
 } from 'lucide-react';
@@ -52,6 +54,7 @@ import {ProfileEditor, DeleteAccountPanel, PublicProfilePanel} from './ProfilePa
 import {publishOwnProfile} from './account';
 import {useAuthorProfiles} from './useAuthorProfiles';
 import {useVotes} from './useVotes';
+import {useTheme} from './useTheme';
 import {reportUserError, UserInputError} from './user-errors';
 import {watchStories, saveReply, type Story, type Reply} from './community';
 
@@ -154,6 +157,7 @@ function useStored<T, >(key: string, initial: T) {
 }
 
 function App() {
+    const {theme,toggleTheme}=useTheme();
     const [route, setRoute] = useState(() => readShareRoute(new URL(window.location.href)));
     const [sharedResolved, setSharedResolved] = useState(false);
     const [profileName, setProfileName] = useState('');
@@ -422,6 +426,7 @@ function App() {
                     setMenu(false)
                 }} key={n}>{n}</button>)}</nav>
             <div className="head-actions">
+                <button className="theme-toggle icon" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light mode':'Switch to dark mode'} aria-pressed={theme==='dark'} title={theme==='dark'?'Switch to light mode':'Switch to dark mode'}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}</button>
                 <button className="icon" aria-label="Saved stories" onClick={() => {
                     navigate('/');
                     setSection('Saved stories')
@@ -429,7 +434,7 @@ function App() {
                     <Bookmark size={20}/></button>
                 {user && !user.isAnonymous ?
                     <button className="button small" onClick={() => setModal('profile')}><Avatar n={avatar}
-                                                                                                 size={27}/>{name}<Badge
+                                                                                                 size={27}/><span className="account-name">{name}</span><Badge
                         level={level}/></button> :
                     <button className="button small" onClick={() => setModal('auth')}>Check in <span>✦</span></button>}
                 <button className="mobile icon" aria-label="Open menu" onClick={() => setMenu(!menu)}><Menu/></button>
@@ -543,7 +548,7 @@ function App() {
                             <button className="button primary">Read the room <Sparkles size={18}/></button>
                             <small>Use nicknames. No birthdays or private details needed.</small></form>
                         <div className={love ? 'result-shell' : 'panel result'}>{love ?
-                            <LoveResultCard result={love} onError={toast}/> : <>
+                            <LoveResultCard result={love} onError={toast} dark={theme==='dark'}/> : <>
                                 <div className="empty-heart">♡</div>
                                 <h2>Your feelings,<br/>in full colour.</h2><p>Answer five little questions to see your
                                 relationship snapshot.</p></>}</div>
