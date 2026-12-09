@@ -1978,3 +1978,14 @@ footer.site-footer {
 .online-presence strong {color:#7544d5;font-weight:700}
 .online-dot {width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#51976a;box-shadow:0 0 0 4px #51976a18;margin-right:3px}
 .online-dot.is-unavailable {background:#9e8fab;box-shadow:none}
+
+.site-footer .footer-credit {
+    margin: 25px auto 0;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #65536e;
+    overflow-wrap: anywhere;
+}
+.footer-credit a {color: #6540ae; text-decoration: underline; text-underline-offset: 3px}
+.footer-credit a:hover {color: #2c2234}

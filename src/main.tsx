@@ -578,6 +578,11 @@ function App() {
                     </button>
                 </div>
             </div>
+            <p className="footer-credit">
+                © {new Date().getFullYear()} <a href="https://willsekanem.vercel.app" target="_blank" rel="noopener noreferrer">Wills Ekanem</a>
+                <span aria-hidden="true"> · </span>
+                <a href="mailto:ekanemwills1@gmail.com">ekanemwills1@gmail.com</a>
+            </p>
         </footer>
         {notice && <div role="status" className="toast">{notice}
             <button className="icon" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16}/></button>
