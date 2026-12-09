@@ -441,8 +441,13 @@ function App() {
             </section>
         </>}
             {section === 'Lovometer' ?
-                <section className="lovometer"><span className="eyebrow">THE HOTEL’S VERY UNOFFICIAL LOVE LAB</span>
-                    <h1>Love is weird.<br/><span className="serif">Check the vibes.</span></h1><p>A playful reflection
+                <section className="lovometer stories-section">
+                    <div className="section-heading">
+                        <div><span className="eyebrow">THE HOTEL’S VERY UNOFFICIAL LOVE LAB</span>
+                            <h2>Love is weird. Check the vibes.</h2>
+                        </div>
+                    </div>
+                    <p>A playful reflection
                         on your relationship. No predictions, just a conversation starter. Names don’t affect your
                         result; your answers do.</p>
                     <div className="love-layout">
