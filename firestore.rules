@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn() { return request.auth != null; }
+  match /profiles/{uid} {
+   allow read, write: if signedIn() && request.auth.uid == uid;
+  }
+  match /stories/{id} {
+   allow read: if true;
+   allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+    && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 140
+    && request.resource.data.body is string && request.resource.data.body.size() >= 10 && request.resource.data.body.size() <= 5000
+    && request.resource.data.score == 0 && request.resource.data.comments.size() == 0 && request.resource.data.votes.size() == 0;
+   // Community updates must be handled by verified server functions before enabling live writes.
+   allow update, delete: if false;
+  }
+  match /reports/{id} {
+   allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+    && request.resource.data.reason is string && request.resource.data.reason.size() <= 200;
+   allow read, update, delete: if false;
+  }
+ }
+}
