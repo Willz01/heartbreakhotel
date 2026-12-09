@@ -58,3 +58,10 @@ Profile URLs are `/profile/<uid>`. Story URLs are `/story/<storyId>` and comment
 Account deletion is an explicit password reauthentication and typed DELETE flow. It writes an owner-only durable deletion marker, blocks all new owned writes from other tabs, deletes the user's stories, comments, votes and reports in restartable batches, removes private/public profiles and presence, and only then deletes Firebase Authentication. If cleanup fails, the login remains so the user can retry. Interrupted deletion is offered again on sign-in. These are flat collections; no subcollections or user-uploaded storage objects currently exist. Other users' comments/votes/reports are retained (some may reference a removed story/comment); this feature does not delete others' contributions. A minimal UID/timestamp deletion marker remains to reject stale pre-deletion tokens. No real account is deleted by the unit tests.
 
 Deploy the updated rules BEFORE publishing the frontend. The rules emulator suite covers private/public separation, field validation, owner-only edits/deletes, and the deletion write lock. Unit tests cover URL handling and deletion ordering/failure recovery.
+
+
+## Error messages and voting feedback
+
+User-facing failures go through `user-errors.ts`, which maps common authentication, network and service failures to plain-language messages. Raw SDK messages, internal paths and error codes are never displayed. Deliberately authored input-validation messages use `UserInputError` and remain specific. Diagnostics log only the action and sanitized code to the developer console, without raw request data, emails or passwords. New notices reset the previous timer so older notices cannot immediately dismiss a newer error.
+
+Votes use transactions to toggle the saved value, with immediate visual feedback, duplicate-click protection and rollback on failure. A failed comments listener no longer stops an independent vote snapshot from updating the display. This client behavior still depends on the deployed ownership and starter-story rules; a denied backend write is reported as a friendly unavailable message rather than treated as success.

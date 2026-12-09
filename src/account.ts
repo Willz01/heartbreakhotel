@@ -3,6 +3,7 @@ import {collection,doc,getDoc,getDocsFromServer,query,where,limit,writeBatch,set
 import {db} from './firebase';
 import {profileFields} from './profile-model';
 import {runAccountDeletion} from './account-deletion';
+import {UserInputError} from './user-errors';
 export async function publishOwnProfile(user:User){
  if(user.isAnonymous)return;
  if((await getDoc(doc(db,'accountDeletions',user.uid))).exists())return;
@@ -12,7 +13,7 @@ export async function publishOwnProfile(user:User){
  await setDoc(doc(db,'publicProfiles',user.uid),{uid:user.uid,...fields});
 }
 export async function saveMyProfile(user:User,input:{name:string;bio:string;avatar:number}){
- if(user.isAnonymous)throw Error('Create an account to edit your public profile.');
+ if(user.isAnonymous)throw new UserInputError('Create an account to edit your public profile.');
  const fields=profileFields(input);const old=await getDoc(doc(db,'profiles',user.uid));const batch=writeBatch(db);
  batch.set(doc(db,'profiles',user.uid),{...(!old.exists()?{saved:[],createdAt:serverTimestamp()}:{}),...fields},{merge:true});
  batch.set(doc(db,'publicProfiles',user.uid),{uid:user.uid,...fields});
@@ -22,7 +23,7 @@ export async function saveMyProfile(user:User,input:{name:string;bio:string;avat
  return fields;
 }
 export async function deleteMyAccount(user:User,password:string){
- if(user.isAnonymous||!user.email)throw Error('Sign into your account before deleting it.');
+ if(user.isAnonymous||!user.email)throw new UserInputError('Sign into your account before deleting it.');
  await runAccountDeletion({
   reauthenticate:()=>reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email!,password)),
   markDeleting:()=>setDoc(doc(db,'accountDeletions',user.uid),{uid:user.uid,state:'deleting',createdAt:serverTimestamp()}),

@@ -1,3 +1,4 @@
+import {reportUserError} from './user-errors';
 import {useEffect,useRef,useState} from 'react';
 import {dimensions,describeResult,type LoveResult} from './lovometer-model';
 const font='Arial, sans-serif';
@@ -24,7 +25,7 @@ export function LoveResultCard({result,onError}:{result:LoveResult;onError:(mess
   outputUrl=URL.createObjectURL(blob);const link=document.createElement('a');link.href=outputUrl;link.download='hbh-love-reflection.png';document.body.append(link);link.click();link.remove();
   // Give Safari time to begin its download before releasing the Blob.
   const completedUrl=outputUrl;outputUrl='';setTimeout(()=>URL.revokeObjectURL(completedUrl),30000);
- }catch{onError('Could not save your chart. Please try again in your browser.')}finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);if(outputUrl)URL.revokeObjectURL(outputUrl);setBusy(false)}}
+ }catch(error){onError(reportUserError(error,'chart'))}finally{if(sourceUrl)URL.revokeObjectURL(sourceUrl);if(outputUrl)URL.revokeObjectURL(outputUrl);setBusy(false)}}
  return <div className="love-result-wrap" ref={container}><svg ref={svg} className="love-result-card" xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-labelledby="love-result-title love-result-description" fontFamily={font}>
  <title id="love-result-title">{result.a} + {result.b}: {summary.score}% relationship reflection</title><desc id="love-result-description">{dimensions.map((d,i)=>`${d.name}: ${result.values[i]} out of five`).join('. ')}. {summary.insight} {disclaimer}</desc>
  <rect x="5" y="6" width={width-6} height={height-7} rx="20" fill="#2c2234"/><rect x="1" y="1" width={width-7} height={height-8} rx="20" fill="#eee3fc" stroke="#2c2234" strokeWidth="2"/>
