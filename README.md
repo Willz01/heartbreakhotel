@@ -38,3 +38,7 @@ The test uses emulator-only unsigned identities and verifies unauthorized writes
 Reports are stored, but a moderation dashboard and operational review process are not implemented. Add abuse/rate controls (including App Check), account deletion/data export and a complete jurisdiction-appropriate privacy policy before a broad public community launch. Anonymous identities limit votes per account, not per human. The app does not promise Sybil resistance.
 
 Lovometer is a self-reported reflection, not a scientific compatibility predictor. Its inputs never leave the browser. Shared-link previews use the static Open Graph card; Vercel Authentication must permit crawlers to access the page and image.
+
+## Lovometer image downloads
+
+`LoveResultCard.tsx` renders the entire visible result as one responsive, self-contained SVG (including nicknames, percentage, five ratings and descriptions, guidance, background and disclaimer). Download rasterizes that exact graphic to a PNG at 3× resolution, entirely in the browser. The Save button is outside the exported artwork. No inputs or images are uploaded. System fonts and explicit SVG attributes keep the browser view and downloaded image consistent without external font/image requests. Five dimensions and score guidance are shared in `lovometer-model.ts`.
