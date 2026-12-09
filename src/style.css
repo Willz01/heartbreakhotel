@@ -1198,7 +1198,7 @@ form.panel {
     .hero {
         grid-template-columns:1fr;
         padding: 40px 6% 22px;
-        gap: 35px
+        gap: 25px
     }
 
     .hero h1 {

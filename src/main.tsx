@@ -362,9 +362,7 @@ function App() {
                         <span>No perfect people.<br/><strong>Just really good company.</strong></span></div>
                 </div>
             </section>
-            <div className="ticker"><span>FEEEL IT ALL ✦ OVERSHARING WELCOME ✦ YOUR EX IS NOT THE MAIN CHARACTER ✦ HEALING ISN’T LINEAR ✦ </span><span
-                aria-hidden="true">FEEL IT ALL ✦ OVERSHARING WELCOME ✦ YOUR EX IS NOT THE MAIN CHARACTER ✦ HEALING ISN’T LINEAR ✦ </span>
-            </div>
+
             <section className="rooms">
 
                 <div className="section-heading">
