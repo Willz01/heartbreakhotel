@@ -1,0 +1,38 @@
+// Run only against the local demo project: firebase emulators:exec --only firestore --project demo-heartbreakhotel "node tests/firestore-rules.mjs"
+import assert from 'node:assert/strict';
+const host=process.env.FIRESTORE_EMULATOR_HOST;
+if(!host||!/^127\.0\.0\.1:\d+$|^localhost:\d+$/.test(host))throw Error('Local Firestore emulator required. This test never targets production.');
+const project='demo-heartbreakhotel';const base=`http://${host}/v1/projects/${project}/databases/(default)/documents`;
+function jwt(uid){const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return `${encode({alg:'none',typ:'JWT'})}.${encode({aud:project,iss:`https://securetoken.google.com/${project}`,sub:uid,user_id:uid,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,firebase:{sign_in_provider:'anonymous',identities:{}}})}.`}
+function field(v){if(typeof v==='string')return {stringValue:v};if(typeof v==='number')return {integerValue:String(v)};if(Array.isArray(v))return {arrayValue:{values:v.map(field)}};return {mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,v])=>[k,field(v)]))}}}
+async function write(path,data,uid,ok=true,timestamp=false){const headers={'Content-Type':'application/json',...(uid?{Authorization:`Bearer ${jwt(uid)}`}:{})};const response=await fetch(base+':commit',{method:'POST',headers,body:JSON.stringify({writes:[{update:{name:`projects/${project}/databases/(default)/documents/${path}`,fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,field(v)]))},...(timestamp?{updateTransforms:[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}]}:{})}]})});const body=await response.text();assert.equal(response.status,ok?200:403,`${path}: ${body}`)}
+async function read(path,uid,ok=true){const r=await fetch(base+'/'+path,{headers:uid?{Authorization:`Bearer ${jwt(uid)}`}:{}});assert.equal(r.status,ok?200:403,`${path}: ${await r.text()}`)}
+const story=(id,uid)=>({id,uid,author:'hotel.guest',title:'A new beginning',body:'A sufficiently long story.',tag:'Healing era',score:0,comments:[],votes:{}});
+await write('stories/test-one',story('test-one','alice'),null,false,true);
+await write('stories/test-one',story('test-one','bob'),'alice',false,true);
+await write('stories/test-one',{...story('test-one','alice'),score:99},'alice',false,true);
+await write('stories/test-one',story('test-one','alice'),'alice',true,true);
+await read('stories/test-one',null);
+await write('stories/test-one',{...story('test-one','alice'),body:'An overwritten story.'},'bob',false,true);
+await write('stories/test-two',story('test-two','bob'),'bob',true,true);
+const vote={uid:'alice',storyId:'test-one',targetId:'test-one',kind:'story',value:1};
+await write('votes/alice_story_test-one',vote,'alice');
+await write('votes/alice_story_test-one',{...vote,value:-1},'alice');
+await write('votes/alice_story_test-one',{...vote,value:0},'alice');
+await write('votes/alice_story_test-one',{...vote,value:999},'alice',false);
+await write('votes/alice_story_test-one',vote,'bob',false);
+await write('votes/duplicate-alice',vote,'alice',false);
+const comment={uid:'bob',author:'kind.stranger',storyId:'test-one',body:'You have got this.'};
+await write('comments/test-comment',comment,'bob',true,true);
+await write('comments/test-reply',{...comment,uid:'alice',parentId:'test-comment'},'alice',true,true);
+await write('comments/cross-story',{...comment,storyId:'test-two',parentId:'test-comment'},'bob',false,true);
+await write('comments/test-comment',{...comment,body:'Hijacked reply'},'alice',false,true);
+await write('votes/alice_comment_test-comment',{uid:'alice',storyId:'test-one',targetId:'test-comment',kind:'comment',value:1},'alice');
+await write('votes/alice_comment_test-comment',{uid:'alice',storyId:'test-two',targetId:'test-comment',kind:'comment',value:1},'alice',false);
+await write('profiles/alice',{name:'Alice',avatar:2,saved:['test-one']},'alice',true,true);
+await read('profiles/alice','alice');await read('profiles/alice','bob',false);
+await write('profiles/alice',{name:'Bob',avatar:0,saved:[]},'bob',false,true);
+await write('profiles/alice',{name:'Alice',avatar:2,saved:[],admin:1},'alice',false,true);
+await write('reports/test-report',{uid:'alice',storyId:'test-one',reason:'Spam'},'alice',true,true);
+await read('reports/test-report','bob',false);
+console.log('PASS: story ownership, immutable content, vote ownership/toggling, replies, cross-story isolation, private profiles and reports.');

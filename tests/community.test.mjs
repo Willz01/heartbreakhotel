@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assembleStories} from '../src/community-model.ts';
+const story=id=>({id,uid:'author',author:'Guest',title:'Title',body:'Body',tag:'Healing era',score:999,votes:{forged:999},comments:[]});
+test('scores use votes for the correct story and target, not a stored counter',()=>{
+ const input=[story('a'),story('b')];
+ const result=assembleStories(input,[],[
+  {uid:'one',storyId:'a',targetId:'a',kind:'story',value:1},
+  {uid:'two',storyId:'a',targetId:'a',kind:'story',value:-1},
+  {uid:'three',storyId:'b',targetId:'b',kind:'story',value:1},
+  {uid:'four',storyId:'a',targetId:'wrong',kind:'story',value:1},
+ ]);
+ assert.equal(result[0].score,0);
+ assert.deepEqual(result[0].votes,{one:1,two:-1});
+ assert.deepEqual(result[1].votes,{three:1});
+ assert.equal(input[0].score,999);
+});
+test('replies keep their parent and comments/votes stay in their own story',()=>{
+ const comments=[{id:'later',storyId:'a',uid:'one',author:'Guest',body:'Reply',parentId:'first',createdAt:{seconds:2}},{id:'first',storyId:'a',uid:'one',author:'Guest',body:'Comment',createdAt:{seconds:1}},{id:'other',storyId:'b',uid:'one',author:'Guest',body:'Other'}];
+ const result=assembleStories([story('a'),story('b')],comments,[{uid:'voter',storyId:'a',targetId:'first',kind:'comment',value:1},{uid:'wrong',storyId:'b',targetId:'first',kind:'comment',value:1}]);
+ assert.deepEqual(result[0].comments.map(c=>c.id),['first','later']);
+ assert.equal(result[0].comments[1].parentId,'first');
+ assert.deepEqual(result[0].comments[0].votes,{voter:1});
+ assert.equal(result[1].comments.length,1);
+ assert.deepEqual(result[0].votes,{});
+});
