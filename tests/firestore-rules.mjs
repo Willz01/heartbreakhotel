@@ -39,4 +39,17 @@ await write('profiles/alice',{name:'Bob',avatar:0,saved:[]},'bob',false,true);
 await write('profiles/alice',{name:'Alice',avatar:2,saved:[],admin:1},'alice',false,true);
 await write('reports/test-report',{uid:'alice',storyId:'test-one',reason:'Spam'},'alice',true,true);
 await read('reports/test-report','bob',false);
+// Starter story IDs work without creating any public story documents.
+for(const storyId of ['demo-1','demo-2','demo-3','demo-4']){
+ await write('comments/starter-'+storyId,{...comment,storyId},'bob',true,true);
+}
+await write('comments/starter-child',{...comment,storyId:'demo-1',parentId:'r1'},'bob',true,true);
+await write('comments/starter-child-two',{...comment,storyId:'demo-2',parentId:'r2'},'bob',true,true);
+await write('comments/wrong-starter-parent',{...comment,storyId:'demo-2',parentId:'r1'},'bob',false,true);
+await write('comments/unknown-starter',{...comment,storyId:'demo-5'},'bob',false,true);
+await write('comments/r1',{...comment,storyId:'demo-1'},'bob',false,true);
+await write('stories/demo-1',story('demo-1','alice'),'alice',false,true);
+await write('votes/alice_story_demo-1',{uid:'alice',storyId:'demo-1',targetId:'demo-1',kind:'story',value:1},'alice');
+await write('votes/alice_comment_r1',{uid:'alice',storyId:'demo-1',targetId:'r1',kind:'comment',value:1},'alice');
+await write('votes/alice_comment_r1',{uid:'alice',storyId:'demo-2',targetId:'r1',kind:'comment',value:1},'alice',false);
 console.log('PASS: story ownership, immutable content, vote ownership/toggling, replies, cross-story isolation, private profiles and reports.');

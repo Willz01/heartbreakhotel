@@ -43,3 +43,14 @@ test('Firestore stories require actual strings and ignore stored counters or dem
  assert.equal(readStory('bad',null),null);
  assert.equal(readStory('bad',[]),null);
 });
+
+test('starter threads retain bundled replies and merge real comments without polluting other threads',()=>{
+ const starter={...story('demo-1'),demo:true,score:0,comments:[{id:'r1',uid:'starter-overthinker',author:'certified.overthinker',body:'Keep the plant.'}]};
+ const result=assembleStories([starter,story('demo-2')],[{id:'new',storyId:'demo-1',uid:'visitor',author:'Visitor',body:'Same here.',parentId:'r1',createdAt:{seconds:4}}],[{uid:'visitor',storyId:'demo-1',targetId:'r1',kind:'comment',value:1},{uid:'visitor',storyId:'demo-1',targetId:'demo-1',kind:'story',value:1}]);
+ assert.deepEqual(result[0].comments.map(c=>c.id),['r1','new']);
+ assert.equal(result[0].comments[1].parentId,'r1');
+ assert.deepEqual(result[0].comments[0].votes,{visitor:1});
+ assert.deepEqual(result[0].votes,{visitor:1});
+ assert.deepEqual(result[1].comments,[]);
+ assert.equal(starter.comments.length,1);
+});

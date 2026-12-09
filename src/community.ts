@@ -2,12 +2,14 @@ import {collection,doc,onSnapshot,setDoc,addDoc,query,orderBy,where,limit,server
 import {db} from './firebase';
 import {assembleStories,readStory,type Story,type Reply,type Vote} from './community-model';
 export type {Story,Reply} from './community-model';
-export function watchStories(update:(stories:Story[])=>void,failed:(error:Error)=>void):Unsubscribe{
+export function watchStories(update:(stories:Story[])=>void,failed:(error:Error)=>void,starters:Story[]=[]):Unsubscribe{
  if(!db)return()=>{};
  let children:Unsubscribe[]=[];let generation=0;
  const stop=onSnapshot(query(collection(db,'stories'),orderBy('createdAt','desc'),limit(25)),snapshot=>{
   const current=++generation;children.forEach(f=>f());children=[];
-  const stories=snapshot.docs.map(d=>readStory(d.id,d.data())).filter((story):story is Story=>story!==null);
+  const live=snapshot.docs.map(d=>readStory(d.id,d.data())).filter((story):story is Story=>story!==null);
+  const starterIds=new Set(starters.map(story=>story.id));
+  const stories=[...live.filter(story=>!starterIds.has(story.id)),...starters];
   let comments:(Reply&{storyId:string})[]=[];let votes:Vote[]=[];
   const emit=()=>{if(current===generation)update(assembleStories(stories,comments,votes))};emit();
   if(!stories.length)return;

@@ -44,6 +44,7 @@ import {auth, db, configured} from './firebase';
 import './style.css';
 import {LoveResultCard} from './LoveResultCard';
 import {dimensions} from './lovometer-model';
+import {starterAuthor} from './starter-authors';
 import {watchStories, saveVote, saveReply, type Story, type Reply} from './community';
 
 const seed: Story[] = [{
@@ -51,15 +52,15 @@ const seed: Story[] = [{
     title: 'He said he needed space. Apparently, her name was Space.',
     body: 'Three years together. A shared Netflix account. A plant named Kevin. And all I got was “I need to find myself.” Found him in her Instagram story instead. Anyway, I kept Kevin. 🌱',
     author: 'emotionally.unavailable',
-    uid: 'demo',
+    uid: 'starter-emotional',
     tag: 'The audacity',
-    score: 248,
+    score: 0,
     votes: {},
     comments: [{
         id: 'r1',
         body: 'Kevin deserves a stable home. You made the right call.',
         author: 'certified.overthinker',
-        uid: 'demo'
+        uid: 'starter-overthinker'
     }],
     demo: true
 }, {
@@ -67,20 +68,20 @@ const seed: Story[] = [{
     title: 'I finally deleted the screenshots.',
     body: 'Not the photos. Not yet. But the screenshots of the conversations I kept rereading to see where it went wrong. Tiny win. Huge feelings.',
     author: 'peachy.again',
-    uid: 'demo',
+    uid: 'starter-peachy',
     tag: 'Healing era',
-    score: 186,
+    score: 0,
     votes: {},
-    comments: [{id: 'r2', body: 'Tiny wins count. Proud of you, stranger.', author: 'soft.heart', uid: 'demo'}],
+    comments: [{id: 'r2', body: 'Tiny wins count. Proud of you, stranger.', author: 'soft.heart', uid: 'starter-soft'}],
     demo: true
 }, {
     id: 'demo-3',
     title: 'Is liking your ex’s story a federal crime?',
     body: 'Asking for a friend. The friend is me. It was from 2022. I would like to enter witness protection immediately.',
     author: 'delulu.deluxe',
-    uid: 'demo',
+    uid: 'starter-delulu',
     tag: 'It’s complicated',
-    score: 312,
+    score: 0,
     votes: {},
     comments: [],
     demo: true
@@ -89,9 +90,9 @@ const seed: Story[] = [{
     title: 'Plot twist: the love of my life is my life.',
     body: 'Took myself to dinner. Ordered dessert. Didn’t have to explain why I was quiet. Starting to think being alone and being lonely are very different things.',
     author: 'main.character',
-    uid: 'demo',
+    uid: 'starter-main',
     tag: 'Self-love club',
-    score: 204,
+    score: 0,
     votes: {},
     comments: [],
     demo: true
@@ -163,6 +164,7 @@ function App() {
     const [authMode, setAuthMode] = useState('register');
     const [busy, setBusy] = useState(false);
     const [love, setLove] = useState<null | { a: string; b: string; values: number[] }>(null);
+    const viewingAuthor=modal.startsWith('author:')?starterAuthor(modal.slice(7)):undefined;
     const uid = user?.uid || guest;
     const name = user?.displayName || (user?.isAnonymous ? 'resident.ghost' : 'wandering.ghost');
     const posts = activity.posts;
@@ -172,12 +174,12 @@ function App() {
     const level = points >= 1000 ? 4 : points >= 400 ? 3 : points >= 150 ? 2 : points >= 40 ? 1 : 0;
     useEffect(() => onAuthStateChanged(auth, setUser), []);
     useEffect(() => watchStories(live => {
-        setStories([...live, ...seed]);
+        setStories(live);
         setConnection('ready')
     }, () => {
         setConnection('error');
         setNotice('Live community could not connect. Check your connection or try again later.')
-    }), []);
+    }, seed), []);
     useEffect(() => {
         setActivity({posts: 0, replies: 0});
         if (!user || user.isAnonymous) return;
@@ -212,10 +214,6 @@ function App() {
     }
 
     async function vote(s: Story, value: number, comment?: Reply) {
-        if (s.demo) {
-            toast('Example stories are read-only. Post a real story to join in.');
-            return
-        }
         try {
             const id = await identity();
             const current = comment?.votes || s.votes;
@@ -334,7 +332,7 @@ function App() {
             </div>
         </header>
         {connection !== 'ready' && <div className="demo-bar"
-                                        role="status">{connection === 'connecting' ? 'Connecting to the hotel…' : 'The live community is unavailable right now. Example stories are shown below.'}</div>}
+                                        role="status">{connection === 'connecting' ? 'Connecting to the hotel…' : 'The live community is unavailable right now. Please try again shortly.'}</div>}
         <main>{section === 'Lobby' && <>
             <section className="hero hero-centered">
                 <div className="hero-copy"><span className="eyebrow"><span/> OPEN 24/7 FOR YOUR FEELINGS</span><h1>Go
@@ -457,8 +455,8 @@ function App() {
                         </select></label></div>
                     <div className="story-grid">{visible.map((s, i) => <article className={'story-card tone-' + i % 4}
                                                                                 key={s.id}>
-                        <div className="story-meta"><Avatar n={i % 5} size={36}/>
-                            <div><strong>{s.author}</strong><span>{s.demo ? 'Example story' : 'Hotel guest'} · <Badge
+                        <div className="story-meta"><Avatar n={starterAuthor(s.uid)?.avatar ?? (s.uid === uid ? avatar : i % 5)} size={36}/>
+                            <div>{starterAuthor(s.uid)?<button className="author-name" onClick={()=>setModal('author:'+s.uid)}>{s.author}</button>:<strong>{s.author}</strong>}<span>Hotel guest · <Badge
                                 level={s.uid === uid ? level : 0}/></span></div>
                             <button className={'icon ' + (saved.includes(s.id) ? 'is-saved' : '')}
                                     aria-label={saved.includes(s.id) ? 'Unsave story' : 'Save story'}
@@ -488,7 +486,7 @@ function App() {
                         </div>
                         {opened === s.id &&
                             <div className="comments">{s.comments.map(c => <div className="reply" key={c.id}>
-                                <strong>{c.author}</strong>{c.parentId && <small>Replying in thread</small>}
+                                <div className="reply-author"><Avatar n={starterAuthor(c.uid)?.avatar ?? (c.uid===uid?avatar:0)} size={28}/>{starterAuthor(c.uid)?<button className="author-name" onClick={()=>setModal('author:'+c.uid)}>{c.author}</button>:<strong>{c.author}</strong>}</div>{c.parentId && <small>Replying in thread</small>}
                                 <p>{c.body}</p>
                                 <div>
                                     <button onClick={() => vote(s, 1, c)}
@@ -503,10 +501,6 @@ function App() {
                                     const f = new FormData(form);
                                     const body = String(f.get('reply')).trim();
                                     if (!body) return;
-                                    if (s.demo) {
-                                        toast('Example stories are read-only. Post a real story to join in.');
-                                        return
-                                    }
                                     try {
                                         const id = await identity();
                                         await saveReply(s, id, name, body, replyTo);
@@ -635,7 +629,7 @@ function App() {
                     </form>}
                     <button className="text-button"
                             onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'Already have a room? Sign in' : 'New here? Create an account'}</button>
-                </> : modal === 'profile' ? <><Avatar n={avatar} size={80}/><h2>{name}</h2><h3><Badge
+                </> : viewingAuthor ? <><Avatar n={viewingAuthor.avatar} size={80}/><h2 className="persona-name">{viewingAuthor.name}</h2><p>{viewingAuthor.bio}</p><p>{seed.filter(story=>story.uid===viewingAuthor.id).length} stories · {seed.flatMap(story=>story.comments).filter(comment=>comment.uid===viewingAuthor.id).length} replies</p></> : modal === 'profile' ? <><Avatar n={avatar} size={80}/><h2>{name}</h2><h3><Badge
                     level={level}/> {tiers[level]}</h3><p>{points} points · {posts} stories · {replies} replies
                     · {days} days</p><p>20 points per story, 5 per reply, and 1 per account day.</p>
                     <button className="button" onClick={async () => {
