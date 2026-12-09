@@ -21,10 +21,11 @@ service cloud.firestore {
     && request.resource.data.id == id && request.resource.data.uid == request.auth.uid
     && text(request.resource.data.author,1,30)
     && text(request.resource.data.title,1,140) && text(request.resource.data.body,10,5000)
-    && request.resource.data.tag in ['The audacity','Healing era','It’s complicated','Self-love club']
+    && request.resource.data.tag in ["The audacity", "Healing era", "It’s complicated", "It's complicated", "Self-love club"]
     && request.resource.data.createdAt == request.time
     && request.resource.data.score == 0
-    && request.resource.data.comments == [] && request.resource.data.votes == {};
+    && request.resource.data.comments is list && request.resource.data.comments.size() == 0
+    && request.resource.data.votes is map && request.resource.data.votes.size() == 0;
    // Public content is immutable to clients; votes and replies are independent records.
    allow update: if false;
    allow delete: if admin();
