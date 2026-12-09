@@ -949,7 +949,7 @@ textarea {
 
 .love-layout {
     display: grid;
-    grid-template-columns:1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 25px;
     margin-top: 30px
 }
@@ -970,7 +970,7 @@ form.panel {
 
 .two-inputs {
     display: grid;
-    grid-template-columns:1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px
 }
 
@@ -1373,7 +1373,7 @@ form.panel {
     }
 
     .love-layout {
-        grid-template-columns:1fr
+        grid-template-columns: minmax(0, 1fr)
     }
 
     .lovometer h1 {
@@ -1989,3 +1989,35 @@ footer.site-footer {
 }
 .footer-credit a {color: #6540ae; text-decoration: underline; text-underline-offset: 3px}
 .footer-credit a:hover {color: #2c2234}
+
+/* Let Lovometer grid children shrink to the available mobile width. */
+.love-layout > .panel,
+.love-layout > .result-shell {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+.love-layout label,
+.love-layout .two-inputs {
+    min-width: 0;
+}
+.love-layout input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+.love-layout .button {
+    max-width: 100%;
+    white-space: normal;
+}
+@media (max-width: 480px) {
+    .love-layout .two-inputs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .love-layout > .panel {
+        padding: 20px 16px;
+    }
+    .love-layout {
+        gap: 22px;
+    }
+}
