@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Analytics} from '@vercel/analytics/react';
 import {
     Heart,
     Bookmark,
@@ -686,4 +687,9 @@ function App() {
         </div>}</>
 }
 
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(
+    <>
+        <App/>
+        <Analytics mode={import.meta.env.MODE === 'production' ? 'production' : 'development'}/>
+    </>
+);
