@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
   function signedIn() { return request.auth != null; }
-  function admin() { return signedIn() && request.auth.token.admin == true; }
+  function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+  function activeAccount() { return signedIn() && !exists(/databases/$(database)/documents/accountDeletions/$(request.auth.uid)); }
   function text(value, min, max) { return value is string && value.size() >= min && value.size() <= max; }
   function storyExists(id) { return exists(/databases/$(database)/documents/stories/$(id)); }
   function starterStory(id) { return id in ['demo-1','demo-2','demo-3','demo-4']; }
@@ -13,25 +14,46 @@ service cloud.firestore {
   }
   match /presence/{uid} {
    allow read: if signedIn();
-   allow create, update: if signedIn() && request.auth.uid == uid
+   allow create, update: if activeAccount() && request.auth.uid == uid
     && request.resource.data.keys().hasAll(['uid','lastSeen'])
     && request.resource.data.keys().hasOnly(['uid','lastSeen'])
     && request.resource.data.uid == uid
     && request.resource.data.lastSeen == request.time;
    allow delete: if signedIn() && request.auth.uid == uid;
   }
-  match /profiles/{uid} {
+  match /accountDeletions/{uid} {
    allow read: if signedIn() && request.auth.uid == uid;
    allow create, update: if signedIn() && request.auth.uid == uid
-    && request.resource.data.keys().hasOnly(['name','avatar','saved','createdAt'])
+    && request.resource.data.keys().hasAll(['uid','state','createdAt'])
+    && request.resource.data.keys().hasOnly(['uid','state','createdAt'])
+    && request.resource.data.uid == uid && request.resource.data.state == 'deleting'
+    && request.resource.data.createdAt == request.time;
+   allow delete: if false;
+  }
+  match /publicProfiles/{uid} {
+   allow read: if true;
+   allow create, update: if activeAccount() && request.auth.uid == uid
+    && request.resource.data.keys().hasAll(['uid','name','bio','avatar'])
+    && request.resource.data.keys().hasOnly(['uid','name','bio','avatar'])
+    && request.resource.data.uid == uid
+    && text(request.resource.data.name,1,30) && text(request.resource.data.bio,0,240)
+    && request.resource.data.avatar is int && request.resource.data.avatar >= 0 && request.resource.data.avatar < 5;
+   allow delete: if signedIn() && request.auth.uid == uid;
+  }
+  match /profiles/{uid} {
+   allow read: if signedIn() && request.auth.uid == uid;
+   allow create, update: if activeAccount() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['name','avatar','saved','createdAt','bio'])
     && text(request.resource.data.name,1,30)
     && request.resource.data.avatar is int && request.resource.data.avatar >= 0 && request.resource.data.avatar < 5
     && request.resource.data.saved is list && request.resource.data.saved.size() <= 500
-    && request.resource.data.createdAt is timestamp;
+    && request.resource.data.createdAt is timestamp
+    && (!('bio' in request.resource.data) || text(request.resource.data.bio,0,240));
+   allow delete: if signedIn() && request.auth.uid == uid;
   }
   match /stories/{id} {
    allow read: if true;
-   allow create: if signedIn() && !starterStory(id)
+   allow create: if activeAccount() && !starterStory(id)
     && request.resource.data.keys().hasOnly(['id','uid','author','title','body','tag','score','votes','comments','createdAt'])
     && request.resource.data.id == id && request.resource.data.uid == request.auth.uid
     && text(request.resource.data.author,1,30)
@@ -43,11 +65,11 @@ service cloud.firestore {
     && request.resource.data.votes is map && request.resource.data.votes.size() == 0;
    // Public content is immutable to clients; votes and replies are independent records.
    allow update: if false;
-   allow delete: if admin();
+   allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || admin();
   }
   match /comments/{id} {
    allow read: if true;
-   allow create: if signedIn() && !(id in ['r1','r2'])
+   allow create: if activeAccount() && !(id in ['r1','r2'])
     && request.resource.data.keys().hasAll(['storyId','uid','author','body','createdAt'])
     && request.resource.data.keys().hasOnly(['storyId','uid','author','body','createdAt','parentId'])
     && request.resource.data.uid == request.auth.uid
@@ -58,11 +80,11 @@ service cloud.firestore {
       (request.resource.data.parentId != id &&
        commentInStory(request.resource.data.parentId, request.resource.data.storyId)));
    allow update: if false;
-   allow delete: if admin();
+   allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || admin();
   }
   match /votes/{id} {
    allow read: if true;
-   allow create, update: if signedIn()
+   allow create, update: if activeAccount()
     && request.resource.data.keys().hasAll(['uid','storyId','targetId','kind','value'])
     && request.resource.data.keys().hasOnly(['uid','storyId','targetId','kind','value'])
     && request.resource.data.uid == request.auth.uid
@@ -76,14 +98,15 @@ service cloud.firestore {
    allow delete: if signedIn() && resource.data.uid == request.auth.uid;
   }
   match /reports/{id} {
-   allow create: if signedIn()
+   allow create: if activeAccount()
     && request.resource.data.keys().hasAll(['uid','storyId','reason','createdAt'])
     && request.resource.data.keys().hasOnly(['uid','storyId','reason','createdAt'])
     && request.resource.data.uid == request.auth.uid
     && storyTarget(request.resource.data.storyId)
     && request.resource.data.reason in ['Harassment or bullying','Personal information','Sexual or unsafe content','Spam']
     && request.resource.data.createdAt == request.time;
-   allow read, update, delete: if admin();
+   allow read, delete: if (signedIn() && resource.data.uid == request.auth.uid) || admin();
+   allow update: if admin();
   }
  }
 }

@@ -35,7 +35,7 @@ The test uses emulator-only unsigned identities and verifies unauthorized writes
 
 ## Remaining launch work
 
-Reports are stored, but a moderation dashboard and operational review process are not implemented. Add abuse/rate controls (including App Check), account deletion/data export and a complete jurisdiction-appropriate privacy policy before a broad public community launch. Anonymous identities limit votes per account, not per human. The app does not promise Sybil resistance.
+Reports are stored, but a moderation dashboard and operational review process are not implemented. Add abuse/rate controls (including App Check), data export and a complete jurisdiction-appropriate privacy policy before a broad public community launch. Anonymous identities limit votes per account, not per human. The app does not promise Sybil resistance.
 
 Lovometer is a self-reported reflection, not a scientific compatibility predictor. Its inputs never leave the browser. Shared-link previews use the static Open Graph card; Vercel Authentication must permit crawlers to access the page and image.
 
@@ -47,3 +47,14 @@ Lovometer is a self-reported reflection, not a scientific compatibility predicto
 ## Online count
 
 A small label beneath the hero buttons counts Firebase identities active in the previous 90 seconds. Anonymous visitors get a Firebase guest identity automatically. Visible tabs send a server-timestamp heartbeat every 30 seconds; background or closed tabs expire from the count. Multiple tabs sharing an identity count once. Counts include activity across all app sections, and no fabricated baseline is used. Cache-only/offline data is not displayed as a live count. Presence rules permit only self-owned heartbeats with a server timestamp; records contain no names or emails. Deploy the updated Firestore rules before publishing this feature. Old presence documents are excluded from queries; a scheduled cleanup or TTL policy can be added if retention becomes significant. This is an approximate active-account count, not a measure of unique human visitors.
+
+
+## Profiles, links, and deletion
+
+Registered users can edit their display name, bio (240 characters), and avatar. A private `profiles` document retains saved stories; the separate, strictly validated `publicProfiles` document contains only UID, name, bio, and avatar. Existing accounts publish these public fields when loaded. Public author metadata is subscribed to live, so edits appear on old stories and comments without rewriting their bodies. Display names are not unique; links use stable Firebase UIDs.
+
+Profile URLs are `/profile/<uid>`. Story URLs are `/story/<storyId>` and comments use `?comment=<commentId>`. Vercel serves the existing SPA fallback. Direct story links subscribe to the requested document even when it is outside the newest 25 stories. Four starters and one focused story keep interaction queries at 30 IDs or fewer. Missing and deleted targets show unavailable states. Comment links expand their story, scroll once, and highlight the target. Native share sheets fall back to clipboard copy, then a selectable link. Link previews currently use the existing general HBH Open Graph image, not per-profile/story server-generated metadata.
+
+Account deletion is an explicit password reauthentication and typed DELETE flow. It writes an owner-only durable deletion marker, blocks all new owned writes from other tabs, deletes the user's stories, comments, votes and reports in restartable batches, removes private/public profiles and presence, and only then deletes Firebase Authentication. If cleanup fails, the login remains so the user can retry. Interrupted deletion is offered again on sign-in. These are flat collections; no subcollections or user-uploaded storage objects currently exist. Other users' comments/votes/reports are retained (some may reference a removed story/comment); this feature does not delete others' contributions. A minimal UID/timestamp deletion marker remains to reject stale pre-deletion tokens. No real account is deleted by the unit tests.
+
+Deploy the updated rules BEFORE publishing the frontend. The rules emulator suite covers private/public separation, field validation, owner-only edits/deletes, and the deletion write lock. Unit tests cover URL handling and deletion ordering/failure recovery.

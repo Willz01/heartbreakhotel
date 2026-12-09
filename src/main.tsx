@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import {
@@ -14,7 +14,8 @@ import {
     Sparkles,
     Ghost,
     LogOut,
-    Flag
+    Flag,
+    Share2
 } from 'lucide-react';
 import {
     createUserWithEmailAndPassword,
@@ -46,6 +47,10 @@ import {dimensions} from './lovometer-model';
 import {starterAuthor} from './starter-authors';
 import {useOnlinePresence} from './useOnlinePresence';
 import {ensureSession} from './auth-session';
+import {profilePath,storyPath,readShareRoute,shareUrl} from './share-links';
+import {ProfileEditor,DeleteAccountPanel,PublicProfilePanel} from './ProfilePanels';
+import {publishOwnProfile} from './account';
+import {useAuthorProfiles} from './useAuthorProfiles';
 import {watchStories, saveVote, saveReply, type Story, type Reply} from './community';
 
 const seed: Story[] = [{
@@ -147,6 +152,13 @@ function useStored<T, >(key: string, initial: T) {
 }
 
 function App() {
+    const [route,setRoute]=useState(()=>readShareRoute(new URL(window.location.href)));
+    const [sharedResolved,setSharedResolved]=useState(false);
+    const [profileName,setProfileName]=useState('');
+    const [bio,setBio]=useState('');
+    const [accountDeleting,setAccountDeleting]=useState(false);
+    const [shareTarget,setShareTarget]=useState<{url:string;title:string}|null>(null);
+    const lastScrolled=useRef('');
     const onlinePresence=useOnlinePresence();
     const [stories, setStories] = useState<Story[]>(seed);
     const [saved, setSaved] = useStored<string[]>('hbh-saved', []);
@@ -166,22 +178,35 @@ function App() {
     const [authMode, setAuthMode] = useState('register');
     const [busy, setBusy] = useState(false);
     const [love, setLove] = useState<null | { a: string; b: string; values: number[] }>(null);
-    const viewingAuthor=modal.startsWith('author:')?starterAuthor(modal.slice(7)):undefined;
     const uid = user?.uid || guest;
-    const name = user?.displayName || (user?.isAnonymous ? 'resident.ghost' : 'wandering.ghost');
+    const name = profileName || user?.displayName || (user?.isAnonymous ? 'resident.ghost' : 'wandering.ghost');
+    const authors=useAuthorProfiles(stories.flatMap(story=>[story.uid,...story.comments.map(comment=>comment.uid)]));
+    const authorName=(id:string,fallback:string)=>id===user?.uid?name:(authors[id]?.name||starterAuthor(id)?.name||fallback);
+    const authorAvatar=(id:string,fallback=0)=>id===user?.uid?avatar:(authors[id]?.avatar??starterAuthor(id)?.avatar??fallback);
     const posts = activity.posts;
     const replies = activity.replies;
     const days = user ? Math.floor((Date.now() - Date.parse(user.metadata.creationTime || new Date().toISOString())) / 86400000) : 0;
     const points = posts * 20 + replies * 5 + days;
     const level = points >= 1000 ? 4 : points >= 400 ? 3 : points >= 150 ? 2 : points >= 40 ? 1 : 0;
     useEffect(() => onAuthStateChanged(auth, setUser), []);
-    useEffect(() => watchStories(live => {
-        setStories(live);
-        setConnection('ready')
-    }, () => {
-        setConnection('error');
-        setNotice('Live community could not connect. Check your connection or try again later.')
-    }, seed), []);
+    const focusedStoryId=route.kind==='story'?route.storyId:'';
+    useEffect(()=>{
+        setSharedResolved(false);
+        return watchStories((live,resolved)=>{setStories(live);setSharedResolved(Boolean(resolved));setConnection('ready')},()=>{setConnection('error');setNotice('Could not load the community. Please try again.')},seed,focusedStoryId);
+    },[focusedStoryId]);
+    useEffect(()=>{const back=()=>setRoute(readShareRoute(new URL(window.location.href)));window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back)},[]);
+    useEffect(()=>{
+        lastScrolled.current='';
+        if(route.kind==='profile')setModal('public-profile');
+        else if(route.kind==='story'){setModal('');setSection('Stories');setFilter('All feelings');setOpened(route.storyId)}
+        else setModal(previous=>previous==='public-profile'?'':previous);
+    },[route]);
+    useEffect(()=>{
+        if(route.kind!=='story')return;
+        const key=route.storyId+':'+(route.commentId||'');if(lastScrolled.current===key)return;
+        const node=document.getElementById(route.commentId?'comment-'+route.commentId:'story-'+route.storyId);
+        if(node){lastScrolled.current=key;requestAnimationFrame(()=>node.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))}
+    },[route,stories,opened]);
     useEffect(() => {
         setActivity({posts: 0, replies: 0});
         if (!user || user.isAnonymous) return;
@@ -195,12 +220,14 @@ function App() {
         }
     }, [user?.uid, user?.isAnonymous, stories.map(s => s.id + ':' + s.comments.length).join(',')]);
     useEffect(() => {
-        setSaved([]);
+        setSaved([]);setProfileName('');setBio('');
         if (!user || user.isAnonymous) return;
+        void getDoc(doc(db,'accountDeletions',user.uid)).then(snapshot=>{if(snapshot.exists()){setModal('delete-account');setNotice('Account deletion was interrupted. Confirm to finish removing your account.')}}).catch(()=>{});
         return onSnapshot(doc(db, 'profiles', user.uid), s => {
             if (s.exists()) {
                 setSaved(s.data().saved || []);
-                setAvatar(s.data().avatar || 0)
+                setAvatar(s.data().avatar || 0);setProfileName(s.data().name||'');setBio(s.data().bio||'');
+                void publishOwnProfile(user).catch(()=>{})
             }
         }, () => setNotice('Could not load your profile.'))
     }, [user?.uid, user?.isAnonymous]);
@@ -210,6 +237,15 @@ function App() {
         setTimeout(() => setNotice(''), 4500)
     }
 
+    function navigate(path:string){window.history.pushState(null,'',path);setRoute(readShareRoute(new URL(window.location.href)))}
+    function openProfile(id:string){navigate(profilePath(id))}
+    function closeModal(){if(accountDeleting)return;if(route.kind==='profile')navigate('/');setModal('')}
+    async function share(path:string,title:string){
+        const url=new URL(path,window.location.origin).href;
+        const result=await shareUrl(url,title);
+        if(result==='copied')toast('Link copied.');
+        if(result==='manual'){setShareTarget({url,title});setModal('share')}
+    }
     async function identity() {
         return (await ensureSession()).uid
     }
@@ -284,11 +320,16 @@ function App() {
             const f = new FormData(e.currentTarget);
             const email = String(f.get('email')).trim();
             const password = String(f.get('password'));
+            const displayName=String(f.get('name')||'').trim();
+            if(authMode==='register'&&!displayName)throw Error('Please enter a display name.');
             const result = authMode === 'register' ? (auth.currentUser?.isAnonymous ? await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password)) : await createUserWithEmailAndPassword(auth, email, password)) : await signInWithEmailAndPassword(auth, email, password);
+            if((await getDoc(doc(db,'accountDeletions',result.user.uid))).exists()){
+                setUser(auth.currentUser);setModal('delete-account');toast('Confirm to finish deleting your account.');return;
+            }
             if (authMode === 'register') {
-                await updateProfile(result.user, {displayName: String(f.get('name'))});
+                await updateProfile(result.user, {displayName});
                 if (db) await setDoc(doc(db, 'profiles', result.user.uid), {
-                    name: String(f.get('name')),
+                    name: displayName,
                     avatar,
                     saved,
                     createdAt: serverTimestamp()
@@ -301,6 +342,7 @@ function App() {
                     createdAt: serverTimestamp()
                 })
             }
+            await publishOwnProfile(result.user);
             setUser(auth.currentUser);
             setModal('');
             toast('Welcome to your healing era.')
@@ -312,17 +354,18 @@ function App() {
     }
 
     const tags = ['All feelings', 'The audacity', 'Healing era', 'It’s complicated', 'Self-love club'];
-    const visible = stories.filter(s => (section !== 'Saved stories' || saved.includes(s.id)) && (section !== 'Relationship court' || s.tag === 'The audacity') && (section !== 'Does the pain ever end?' || s.tag === 'Healing era' || s.tag === 'Self-love club') && (filter === 'All feelings' || s.tag === filter)).sort((a, b) => sort === 'Popular' ? (b.score + Object.values(b.votes).reduce((a, b) => a + b, 0)) - (a.score + Object.values(a.votes).reduce((a, b) => a + b, 0)) : 0);
+    const visible = stories.filter(s => (route.kind!=='story'||section!=='Stories'||s.id===route.storyId)&& (section !== 'Saved stories' || saved.includes(s.id)) && (section !== 'Relationship court' || s.tag === 'The audacity') && (section !== 'Does the pain ever end?' || s.tag === 'Healing era' || s.tag === 'Self-love club') && (filter === 'All feelings' || s.tag === filter)).sort((a, b) => sort === 'Popular' ? (b.score + Object.values(b.votes).reduce((a, b) => a + b, 0)) - (a.score + Object.values(a.votes).reduce((a, b) => a + b, 0)) : 0);
     return <>
-        <header><a className="brand" href="#" onClick={() => setSection('Lobby')}><BrandMark/><span>heartbreak<br/>hotel<span
+        <header><a className="brand" href="/" onClick={event=>{event.preventDefault();navigate('/');setSection('Lobby')}}><BrandMark/><span>heartbreak<br/>hotel<span
             className="brand-dot">®</span></span></a>
             <nav className={menu ? 'open' : ''}>{['Lobby', 'Stories', 'Relationship court', 'Lovometer'].map(n =>
                 <button className={section === n ? 'active' : ''} onClick={() => {
+                    if(route.kind!=='home')navigate('/');
                     setSection(n);
                     setMenu(false)
                 }} key={n}>{n}</button>)}</nav>
             <div className="head-actions">
-                <button className="icon" aria-label="Saved stories" onClick={() => setSection('Saved stories')}>
+                <button className="icon" aria-label="Saved stories" onClick={() => {navigate('/');setSection('Saved stories')}}>
                     <Bookmark size={20}/></button>
                 {user && !user.isAnonymous ?
                     <button className="button small" onClick={() => setModal('profile')}><Avatar n={avatar}
@@ -334,7 +377,7 @@ function App() {
         </header>
         {connection !== 'ready' && <div className="demo-bar"
                                         role="status">{connection === 'connecting' ? 'Connecting to the hotel…' : 'The live community is unavailable right now. Please try again shortly.'}</div>}
-        <main>{section === 'Lobby' && <>
+        <main>{route.kind==='missing'&&<div className="healing-note">This link is unavailable. <button className="text-button" onClick={()=>navigate('/')}>Go to the lobby</button></div>}{section === 'Lobby' && <>
             <section className="hero hero-centered">
                 <div className="hero-copy"><span className="eyebrow"><span/> OPEN 24/7 FOR YOUR FEELINGS</span><h1>Go
                     on.<br/>Let it all out.</h1><p>The heartbreak. The plot twist. The “it’s complicated.” Share your
@@ -456,10 +499,11 @@ function App() {
                             <option>Popular</option>
                             <option>Newest</option>
                         </select></label></div>
+                    {route.kind==='story'&&section==='Stories'&&<div className="shared-story-tools"><button className="button" onClick={()=>{navigate('/');setSection('Stories')}}>All stories</button>{!sharedResolved&&<span role="status">{connection==='error'?'Could not load this link.':'Opening the shared story…'}</span>}{sharedResolved&&!stories.some(story=>story.id===route.storyId)&&<p>This story is unavailable or has been deleted.</p>}{sharedResolved&&route.commentId&&stories.some(story=>story.id===route.storyId)&&!stories.find(story=>story.id===route.storyId)?.comments.some(comment=>comment.id===route.commentId)&&<p>This comment is unavailable or has been deleted.</p>}</div>}
                     <div className="story-grid">{visible.map((s, i) => <article className={'story-card tone-' + i % 4}
-                                                                                key={s.id}>
-                        <div className="story-meta"><Avatar n={starterAuthor(s.uid)?.avatar ?? (s.uid === uid ? avatar : i % 5)} size={36}/>
-                            <div>{starterAuthor(s.uid)?<button className="author-name" onClick={()=>setModal('author:'+s.uid)}>{s.author}</button>:<strong>{s.author}</strong>}<span>Hotel guest · <Badge
+                                                                                key={s.id} id={'story-'+s.id}>
+                        <div className="story-meta"><Avatar n={authorAvatar(s.uid,i%5)} size={36}/>
+                            <div><button className="author-name" onClick={()=>openProfile(s.uid)}>{authorName(s.uid,s.author)}</button><span>Hotel guest · <Badge
                                 level={s.uid === uid ? level : 0}/></span></div>
                             <button className={'icon ' + (saved.includes(s.id) ? 'is-saved' : '')}
                                     aria-label={saved.includes(s.id) ? 'Unsave story' : 'Save story'}
@@ -483,19 +527,20 @@ function App() {
                                 <MessageCircle
                                     size={17}/>{s.comments.length} {s.comments.length === 1 ? 'reply' : 'replies'}
                             </button>
+                            <button className="icon" aria-label="Share story" title="Share story" onClick={()=>void share(storyPath(s.id),s.title)}><Share2 size={17}/></button>
                             <button className="icon report" aria-label="Report story" onClick={() => {
                                 setModal('report:' + s.id)
                             }}><Flag size={15}/></button>
                         </div>
                         {opened === s.id &&
-                            <div className="comments">{s.comments.map(c => <div className="reply" key={c.id}>
-                                <div className="reply-author"><Avatar n={starterAuthor(c.uid)?.avatar ?? (c.uid===uid?avatar:0)} size={28}/>{starterAuthor(c.uid)?<button className="author-name" onClick={()=>setModal('author:'+c.uid)}>{c.author}</button>:<strong>{c.author}</strong>}</div>{c.parentId && <small>Replying in thread</small>}
+                            <div className="comments">{s.comments.map(c => <div className={'reply'+(route.kind==='story'&&route.commentId===c.id?' shared-comment':'')} key={c.id} id={'comment-'+c.id}>
+                                <div className="reply-author"><Avatar n={authorAvatar(c.uid)} size={28}/><button className="author-name" onClick={()=>openProfile(c.uid)}>{authorName(c.uid,c.author)}</button></div>{c.parentId && <small>Replying in thread</small>}
                                 <p>{c.body}</p>
                                 <div>
                                     <button onClick={() => vote(s, 1, c)}
                                             aria-label="Upvote comment">♡ {Object.values(c.votes || {}).reduce((a, b) => a + b, 0)}</button>
                                     <button onClick={() => vote(s, -1, c)} aria-label="Downvote comment">−</button>
-                                    <button onClick={() => setReplyTo(c.id)}>Reply</button>
+                                    <button onClick={() => setReplyTo(c.id)}>Reply</button><button className="comment-share" onClick={()=>void share(storyPath(s.id,c.id),'A comment on '+s.title)}><Share2 size={13}/> Share</button>
                                 </div>
                             </div>)}
                                 <form onSubmit={async e => {
@@ -520,7 +565,7 @@ function App() {
                                     <button className="button small">Post reply</button>
                                 </form>
                             </div>}</article>)}</div>
-                    {visible.length === 0 &&
+                    {visible.length === 0 && !(route.kind==='story'&&section==='Stories') &&
                         <div className="empty-state"><Bookmark size={38}/><h3>No stories here yet.</h3>
                             <p>{section === 'Saved stories' ? 'Tap the bookmark on a story to keep it close.' : 'Be the first to share a feeling.'}</p>
                         </div>}
@@ -545,23 +590,23 @@ function App() {
                     <path d="M43 57Q51 65 59 57" fill="none" stroke="#2c2234" strokeWidth="4"/>
                     <path d="M35 92Q50 104 70 95" fill="none" stroke="#2c2234" strokeWidth="4"/>
                 </svg>
-                <div className="footer-top"><a className="footer-wordmark" href="#" onClick={() => {
-                    setSection('Lobby');
+                <div className="footer-top"><a className="footer-wordmark" href="/" onClick={event => {
+                    event.preventDefault();navigate('/');setSection('Lobby');
                     window.scrollTo({top: 0, behavior: 'smooth'})
                 }}>heartbreak hotel<span>®</span></a>
                     <nav aria-label="Footer navigation">
                         <button onClick={() => {
-                            setSection('Lobby');
+                            navigate('/');setSection('Lobby');
                             window.scrollTo({top: 0, behavior: 'smooth'})
                         }}>THE LOBBY
                         </button>
                         <button onClick={() => {
-                            setSection('Stories');
+                            navigate('/');setSection('Stories');
                             window.scrollTo({top: 0, behavior: 'smooth'})
                         }}>STORIES
                         </button>
                         <button onClick={() => {
-                            setSection('Lovometer');
+                            navigate('/');setSection('Lovometer');
                             window.scrollTo({top: 0, behavior: 'smooth'})
                         }}>LOVOMETER
                         </button>
@@ -587,11 +632,11 @@ function App() {
         {notice && <div role="status" className="toast">{notice}
             <button className="icon" aria-label="Dismiss message" onClick={() => setNotice('')}><X size={16}/></button>
         </div>}
-        {modal && <div className="overlay" onClick={() => setModal('')}>
+        {modal && <div className="overlay" onClick={closeModal}>
             <section className="modal" role="dialog" aria-modal="true"
-                     aria-label={modal === 'story' ? 'Share your story' : 'Hotel information'}
+                     aria-label={modal === 'story' ? 'Share your story' : modal==='delete-account'?'Delete account':modal==='profile'?'Edit profile':modal==='public-profile'?'User profile':'Hotel information'}
                      onClick={e => e.stopPropagation()}>
-                <button autoFocus className="close icon" aria-label="Close dialog" onClick={() => setModal('')}><X/>
+                <button autoFocus className="close icon" aria-label="Close dialog" disabled={accountDeleting} onClick={closeModal}><X/>
                 </button>
                 {modal === 'story' ? <><span className="eyebrow">YOUR ROOM IS READY</span><h2>Spill your heart.</h2>
                     <p>No real names, personal contact details, or identifying information about anyone else.</p>
@@ -637,15 +682,7 @@ function App() {
                     </form>}
                     <button className="text-button"
                             onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'Already have a room? Sign in' : 'New here? Create an account'}</button>
-                </> : viewingAuthor ? <><Avatar n={viewingAuthor.avatar} size={80}/><h2 className="persona-name">{viewingAuthor.name}</h2><p>{viewingAuthor.bio}</p><p>{seed.filter(story=>story.uid===viewingAuthor.id).length} stories · {seed.flatMap(story=>story.comments).filter(comment=>comment.uid===viewingAuthor.id).length} replies</p></> : modal === 'profile' ? <><Avatar n={avatar} size={80}/><h2>{name}</h2><h3><Badge
-                    level={level}/> {tiers[level]}</h3><p>{points} points · {posts} stories · {replies} replies
-                    · {days} days</p><p>20 points per story, 5 per reply, and 1 per account day.</p>
-                    <button className="button" onClick={async () => {
-                        if (auth) await signOut(auth);
-                        setModal('')
-                    }}><LogOut size={18}/> Check out
-                    </button>
-                </> : modal.startsWith('report:') ? <><h2>Keep the hotel kind.</h2>
+                </> : modal==='public-profile'&&route.kind==='profile' ? <PublicProfilePanel key={route.uid} uid={route.uid} starters={seed} renderAvatar={(number,size)=><Avatar n={number} size={size}/>} onStory={id=>navigate(storyPath(id))} onShare={()=>void share(profilePath(route.uid),'A room at Heartbreak Hotel')} onEdit={user&&!user.isAnonymous&&user.uid===route.uid?()=>setModal('profile'):undefined}/> : modal==='share'&&shareTarget ? <><h2>Share this feeling.</h2><p>{shareTarget.title}</p><label>Copy this link<input readOnly value={shareTarget.url} onFocus={event=>event.target.select()}/></label></> : modal==='delete-account'&&user&&!user.isAnonymous ? <DeleteAccountPanel user={user} onBusy={setAccountDeleting} onDeleted={()=>{setSaved([]);setBio('');setProfileName('');setAvatar(0);setModal('');navigate('/');setSection('Lobby');toast('Your account and personal content have been deleted.')}}/> : modal === 'profile'&&user&&!user.isAnonymous ? <><Avatar n={avatar} size={80}/><h2 className="persona-name">{name}</h2><h3><Badge level={level}/> {tiers[level]}</h3><p>{points} points · {posts} stories · {replies} replies · {days} days</p><ProfileEditor user={user} name={name} bio={bio} avatar={avatar} renderAvatar={(number,size)=><Avatar n={number} size={size}/>} onSaved={fields=>{setProfileName(fields.name);setBio(fields.bio);setAvatar(fields.avatar);toast('Profile updated.')}} onDelete={()=>setModal('delete-account')} onShare={()=>void share(profilePath(user.uid),name+' at Heartbreak Hotel')}/><button className="text-button" onClick={async()=>{await signOut(auth);setModal('')}}><LogOut size={16}/> Check out</button></> : modal.startsWith('report:') ? <><h2>Keep the hotel kind.</h2>
                     <form onSubmit={async e => {
                         e.preventDefault();
                         if (!db) {
@@ -677,10 +714,10 @@ function App() {
                 </> : modal === 'privacy' ? <><h2>Your privacy matters.</h2><p>Stories and comments are public. Use
                     nicknames and never share addresses, phone numbers, or another person’s identifying details.</p>
                     <p>Firebase stores account information and public community content. Saved stories are private to
-                        your account. Avatar choices and guest bookmarks may also be stored in this browser. Your email
+                        your account. Display names, bios, and avatars are public and shareable. Avatar choices and guest bookmarks may also be stored in this browser. Your email
                         is never shown on stories.</p><p>Lovometer inputs stay in your browser and are not submitted to
                         a server. Ghost mode uses a persistent anonymous identity; it does not make your activity
-                        untraceable.</p></> : <><h2>The house rules.</h2><p>Be kind. Disagree with ideas, never attack
+                        untraceable.</p><p>Deleting your account removes your content and profiles. A minimal deletion record is kept to block old sessions from writing again; other people’s replies are retained.</p></> : <><h2>The house rules.</h2><p>Be kind. Disagree with ideas, never attack
                     people. No bullying, doxxing, explicit sexual content, hate, threats, or spam. This is a community
                     for ages 13+.</p><p>Tell your story without exposing someone else’s identity. Use the flag on a
                     story to report concerns. Community voting is an opinion, not professional advice.</p><p>If you feel

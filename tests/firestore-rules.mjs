@@ -6,6 +6,7 @@ const project='demo-heartbreakhotel';const base=`http://${host}/v1/projects/${pr
 function jwt(uid){const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return `${encode({alg:'none',typ:'JWT'})}.${encode({aud:project,iss:`https://securetoken.google.com/${project}`,sub:uid,user_id:uid,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,firebase:{sign_in_provider:'anonymous',identities:{}}})}.`}
 function field(v){if(typeof v==='string')return {stringValue:v};if(typeof v==='number')return {integerValue:String(v)};if(Array.isArray(v))return {arrayValue:{values:v.map(field)}};return {mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,v])=>[k,field(v)]))}}}
 async function write(path,data,uid,ok=true,timestamp=false,timeField='createdAt'){const headers={'Content-Type':'application/json',...(uid?{Authorization:`Bearer ${jwt(uid)}`}:{})};const response=await fetch(base+':commit',{method:'POST',headers,body:JSON.stringify({writes:[{update:{name:`projects/${project}/databases/(default)/documents/${path}`,fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,field(v)]))},...(timestamp?{updateTransforms:[{fieldPath:timeField,setToServerValue:'REQUEST_TIME'}]}:{})}]})});const body=await response.text();assert.equal(response.status,ok?200:403,`${path}: ${body}`)}
+async function remove(path,uid,ok=true){const r=await fetch(base+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${jwt(uid)}`},body:JSON.stringify({writes:[{delete:`projects/${project}/databases/(default)/documents/${path}`}]})});assert.equal(r.status,ok?200:403,`${path}: ${await r.text()}`)}
 async function read(path,uid,ok=true){const r=await fetch(base+'/'+path,{headers:uid?{Authorization:`Bearer ${jwt(uid)}`}:{}});assert.equal(r.status,ok?200:403,`${path}: ${await r.text()}`)}
 const story=(id,uid)=>({id,uid,author:'hotel.guest',title:'A new beginning',body:'A sufficiently long story.',tag:'Healing era',score:0,comments:[],votes:{}});
 await write('stories/test-one',story('test-one','alice'),null,false,true);
@@ -59,4 +60,33 @@ await read('presence/alice',null,false);
 await write('presence/alice',{uid:'alice'},'bob',false,true,'lastSeen');
 await write('presence/alice',{uid:'alice',lastSeen:12345},'alice',false);
 await write('presence/alice',{uid:'alice',email:'private@example.invalid'},'alice',false,true,'lastSeen');
+// Editable public fields remain separate from private saved stories and email.
+await write('publicProfiles/alice',{uid:'alice',name:'Alice',bio:'A fresh start',avatar:2},'alice');
+await read('publicProfiles/alice',null);
+await write('publicProfiles/alice',{uid:'alice',name:'Renamed',bio:'A new bio',avatar:1},'alice');
+await write('publicProfiles/alice',{uid:'alice',name:'Hijacked',bio:'',avatar:1},'bob',false);
+await write('publicProfiles/alice',{uid:'alice',name:'Alice',bio:'x'.repeat(241),avatar:1},'alice',false);
+await write('publicProfiles/alice',{uid:'alice',name:'Alice',bio:'',avatar:1,email:'private@example.invalid'},'alice',false);
+await write('profiles/alice',{name:'Renamed',avatar:1,bio:'A fresh start',saved:[]},'alice',true,true);
+await read('profiles/alice',null,false);
+// A deletion marker locks ALL new writes, while self-owned cleanup can continue.
+await write('accountDeletions/alice',{uid:'alice',state:'deleting'},'bob',false,true);
+await write('accountDeletions/alice',{uid:'alice',state:'deleting'},'alice',true,true);
+await read('accountDeletions/alice','bob',false);
+await write('stories/after-delete',story('after-delete','alice'),'alice',false,true);
+await write('comments/after-delete',{...comment,uid:'alice'},'alice',false,true);
+await write('votes/alice_story_demo-1',{uid:'alice',storyId:'demo-1',targetId:'demo-1',kind:'story',value:1},'alice',false);
+await write('publicProfiles/alice',{uid:'alice',name:'Back again',bio:'',avatar:0},'alice',false);
+await write('presence/alice',{uid:'alice'},'alice',false,true,'lastSeen');
+await read('reports/test-report','alice');
+await remove('stories/test-two','alice',false);
+await remove('comments/test-comment','alice',false);
+await remove('stories/test-one','alice');
+await remove('comments/test-reply','alice');
+await remove('votes/alice_story_test-one','alice');
+await remove('reports/test-report','alice');
+await remove('profiles/alice','alice');
+await remove('publicProfiles/alice','alice');
+await remove('presence/alice','alice');
+await remove('accountDeletions/alice','alice',false);
 console.log('PASS: story ownership, immutable content, vote ownership/toggling, replies, cross-story isolation, private profiles and reports.');
