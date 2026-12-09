@@ -1,13 +1,13 @@
 import {collection,doc,onSnapshot,setDoc,addDoc,query,orderBy,where,limit,serverTimestamp,type Unsubscribe} from 'firebase/firestore';
 import {db} from './firebase';
-import {assembleStories,type Story,type Reply,type Vote} from './community-model';
+import {assembleStories,readStory,type Story,type Reply,type Vote} from './community-model';
 export type {Story,Reply} from './community-model';
 export function watchStories(update:(stories:Story[])=>void,failed:(error:Error)=>void):Unsubscribe{
  if(!db)return()=>{};
  let children:Unsubscribe[]=[];let generation=0;
  const stop=onSnapshot(query(collection(db,'stories'),orderBy('createdAt','desc'),limit(25)),snapshot=>{
   const current=++generation;children.forEach(f=>f());children=[];
-  const stories=snapshot.docs.map(d=>({...d.data(),id:d.id,votes:{},comments:[],score:0} as Story));
+  const stories=snapshot.docs.map(d=>readStory(d.id,d.data())).filter((story):story is Story=>story!==null);
   let comments:(Reply&{storyId:string})[]=[];let votes:Vote[]=[];
   const emit=()=>{if(current===generation)update(assembleStories(stories,comments,votes))};emit();
   if(!stories.length)return;

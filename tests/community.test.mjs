@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {assembleStories} from '../src/community-model.ts';
+import {assembleStories,readStory} from '../src/community-model.ts';
 const story=id=>({id,uid:'author',author:'Guest',title:'Title',body:'Body',tag:'Healing era',score:999,votes:{forged:999},comments:[]});
 test('scores use votes for the correct story and target, not a stored counter',()=>{
  const input=[story('a'),story('b')];
@@ -23,4 +23,23 @@ test('replies keep their parent and comments/votes stay in their own story',()=>
  assert.deepEqual(result[0].comments[0].votes,{voter:1});
  assert.equal(result[1].comments.length,1);
  assert.deepEqual(result[0].votes,{});
+});
+
+test('Firestore stories require actual strings and ignore stored counters or demo flags',()=>{
+ const raw={title:'A new start',body:'My story',author:'Guest',uid:'alice',tag:'Healing era',score:900,votes:{fake:900},comments:[{body:'forged'}],demo:true,id:'wrong',createdAt:{seconds:10}};
+ const result=readStory('actual-id',raw);
+ assert.equal(result.id,'actual-id');
+ assert.equal(result.title,'A new start');
+ assert.equal(result.score,0);
+ assert.deepEqual(result.votes,{});
+ assert.deepEqual(result.comments,[]);
+ assert.equal(result.demo,undefined);
+ assert.deepEqual(result.createdAt,{seconds:10});
+ for(const field of ['title','body','author','uid','tag']){
+  const missing={...raw};delete missing[field];
+  assert.equal(readStory('bad',missing),null);
+  assert.equal(readStory('bad',{...raw,[field]:42}),null);
+ }
+ assert.equal(readStory('bad',null),null);
+ assert.equal(readStory('bad',[]),null);
 });
