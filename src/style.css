@@ -1512,7 +1512,7 @@ footer.site-footer {
 .footer-wordmark {
     font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    font-size: clamp(30px, 4.2vw, 64px);
+    font-size: clamp(20px, 4.2vw, 64px);
     letter-spacing: -3px;
     line-height: 1
 }
@@ -1627,7 +1627,7 @@ footer.site-footer {
     }
 
     .footer-wordmark {
-        font-size: 38px;
+        font-size: 20px;
         letter-spacing: -2px
     }
 
