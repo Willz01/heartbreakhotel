@@ -17,7 +17,7 @@
     }
   ],
   "functions": {
-    "api/share.ts": {
+    "api/share.js": {
       "includeFiles": "dist/index.html",
       "maxDuration": 10
     }

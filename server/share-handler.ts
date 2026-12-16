@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {renderPreview, resolvePreview, siteOrigin} from '../server/share-preview.ts';
+import {renderPreview, resolvePreview, siteOrigin} from './share-preview.ts';
 
 let shell: Promise<string> | undefined;
 export async function GET(request: Request) {
