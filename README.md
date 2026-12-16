@@ -96,4 +96,5 @@ The house rules centre kindness: share your experience, respect other people’s
 <p align="center">
   <strong>Your feelings have a room here.</strong><br />
   <a href="https://heartbreakhotel.vercel.app">heartbreakhotel.vercel.app</a>
+  <img src="public/favicon.svg" alt="Heartbreak Hotel broken-heart logo" width="88" height="88" />
 </p>
