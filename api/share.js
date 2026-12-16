@@ -1,9 +1,6 @@
-// server/share-handler.ts
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-
-// src/share-links.ts
-var idPattern = /^[A-Za-z0-9_-]{1,128}$/;
+const idPattern = /^[A-Za-z0-9_-]{1,128}$/;
 function profilePath(uid) {
   return "/profile/" + encodeURIComponent(uid);
 }
@@ -26,12 +23,10 @@ function readShareRoute(url) {
   if (commentId && !idPattern.test(commentId)) return { kind: "missing" };
   return { kind: "story", storyId: id, ...commentId ? { commentId } : {} };
 }
-
-// src/starter-stories.ts
-var seed = [{
+const seed = [{
   id: "demo-1",
   title: "He said he needed space. Apparently, her name was Space.",
-  body: "Three years together. A shared Netflix account. A plant named Kevin. And all I got was \u201CI need to find myself.\u201D Found him in her Instagram story instead. Anyway, I kept Kevin. \u{1F331}",
+  body: "Three years together. A shared Netflix account. A plant named Kevin. And all I got was “I need to find myself.” Found him in her Instagram story instead. Anyway, I kept Kevin. 🌱",
   author: "emotionally.unavailable",
   uid: "starter-emotional",
   tag: "The audacity",
@@ -57,11 +52,11 @@ var seed = [{
   demo: true
 }, {
   id: "demo-3",
-  title: "Is liking your ex\u2019s story a federal crime?",
+  title: "Is liking your ex’s story a federal crime?",
   body: "Asking for a friend. The friend is me. It was from 2022. I would like to enter witness protection immediately.",
   author: "delulu.deluxe",
   uid: "starter-delulu",
-  tag: "It\u2019s complicated",
+  tag: "It’s complicated",
   score: 0,
   votes: {},
   comments: [],
@@ -69,7 +64,7 @@ var seed = [{
 }, {
   id: "demo-4",
   title: "Plot twist: the love of my life is my life.",
-  body: "Took myself to dinner. Ordered dessert. Didn\u2019t have to explain why I was quiet. Starting to think being alone and being lonely are very different things.",
+  body: "Took myself to dinner. Ordered dessert. Didn’t have to explain why I was quiet. Starting to think being alone and being lonely are very different things.",
   author: "main.character",
   uid: "starter-main",
   tag: "Self-love club",
@@ -78,9 +73,7 @@ var seed = [{
   comments: [],
   demo: true
 }];
-
-// src/starter-authors.ts
-var starterAuthors = [
+const starterAuthors = [
   { id: "starter-emotional", name: "emotionally.unavailable", avatar: 0, bio: "Recovering overthinker. Keeping the plant, losing the baggage." },
   { id: "starter-peachy", name: "peachy.again", avatar: 3, bio: "One tiny win at a time. Learning to choose myself." },
   { id: "starter-delulu", name: "delulu.deluxe", avatar: 1, bio: "Professional plot-twist collector. Retired from checking their stories. Mostly." },
@@ -88,19 +81,17 @@ var starterAuthors = [
   { id: "starter-overthinker", name: "certified.overthinker", avatar: 4, bio: "Here for a good debrief and a very specific playlist." },
   { id: "starter-soft", name: "soft.heart", avatar: 3, bio: "A little encouragement for whoever needs it today." }
 ];
-var starterAuthor = (id) => starterAuthors.find((author) => author.id === id);
-
-// server/share-preview.ts
-var siteOrigin = "https://heartbreakhotel.vercel.app";
-var fallback = {
-  title: "Heartbreak Hotel \u2014 Bad at love? Great company.",
+const starterAuthor = (id) => starterAuthors.find((author) => author.id === id);
+const siteOrigin = "https://heartbreakhotel.vercel.app";
+const fallback = {
+  title: "Heartbreak Hotel — Bad at love? Great company.",
   description: "A little messy. A lot of heart. Share your story, find your people, and check into Heartbreak Hotel.",
   url: siteOrigin + "/",
   type: "website"
 };
-var clean = (value, limit) => (value || "").replace(/\s+/g, " ").trim().slice(0, limit);
-var escapeHtml = (value) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-var readPublicDocument = async (collection, id) => {
+const clean = (value, limit) => (value || "").replace(/\s+/g, " ").trim().slice(0, limit);
+const escapeHtml = (value) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+const readPublicDocument = async (collection, id) => {
   try {
     const response = await fetch(`https://firestore.googleapis.com/v1/projects/heartbreakhotel-hbh/databases/(default)/documents/${collection}/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(2500) });
     if (!response.ok) {
@@ -109,7 +100,7 @@ var readPublicDocument = async (collection, id) => {
     }
     const document = await response.json();
     return Object.fromEntries(Object.entries(document.fields || {}).flatMap(([key, value]) => {
-      const stringValue = value?.stringValue;
+      const stringValue = value == null ? void 0 : value.stringValue;
       return typeof stringValue === "string" ? [[key, stringValue]] : [];
     }));
   } catch {
@@ -125,21 +116,21 @@ async function resolvePreview(url, read = readPublicDocument) {
     return {
       ...fallback,
       url: siteOrigin + profilePath(route.uid),
-      ...profile?.name ? { title: `${clean(profile.name, 80)} \u2014 Heartbreak Hotel`, description: clean(profile.bio, 240) || "Meet this guest at Heartbreak Hotel. A little messy. A lot of heart.", type: "profile" } : {}
+      ...(profile == null ? void 0 : profile.name) ? { title: `${clean(profile.name, 80)} — Heartbreak Hotel`, description: clean(profile.bio, 240) || "Meet this guest at Heartbreak Hotel. A little messy. A lot of heart.", type: "profile" } : {}
     };
   }
   const starter = seed.find((story2) => story2.id === route.storyId);
   const story = starter || await read("stories", route.storyId);
   const result = { ...fallback, url: siteOrigin + storyPath(route.storyId, route.commentId) };
-  if (!story?.title || !story.body) return result;
-  result.title = `${clean(story.title, 140)} \u2014 Heartbreak Hotel`;
+  if (!(story == null ? void 0 : story.title) || !story.body) return result;
+  result.title = `${clean(story.title, 140)} — Heartbreak Hotel`;
   result.description = clean(story.body, 240);
   result.type = "article";
   if (route.commentId) {
-    const bundledComment = starter?.comments.find((reply) => reply.id === route.commentId);
+    const bundledComment = starter == null ? void 0 : starter.comments.find((reply) => reply.id === route.commentId);
     const comment = bundledComment || await read("comments", route.commentId);
     if (comment && (bundledComment || "storyId" in comment && comment.storyId === route.storyId) && comment.body) {
-      result.title = `${clean(comment.author, 80) || "A guest"} replied \u2014 Heartbreak Hotel`;
+      result.title = `${clean(comment.author, 80) || "A guest"} replied — Heartbreak Hotel`;
       result.description = clean(comment.body, 240);
     }
   }
@@ -157,9 +148,7 @@ function renderPreview(html, preview) {
   };
   return html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(preview.title)}</title>`).replace(/<meta (name|property)="([^"]+)" content="[^"]*"\s*\/?\s*>/g, (tag, attribute, key) => key in fields ? `<meta ${attribute}="${key}" content="${escapeHtml(fields[key])}"/>` : tag).replace(/<link rel="canonical" href="[^"]*"\s*\/?\s*>/, () => `<link rel="canonical" href="${escapeHtml(preview.url)}"/>`);
 }
-
-// server/share-handler.ts
-var shell;
+let shell;
 async function GET(request) {
   const incoming = new URL(request.url);
   const url = new URL(siteOrigin);
@@ -167,7 +156,7 @@ async function GET(request) {
   const comment = incoming.searchParams.get("comment");
   if (comment) url.searchParams.set("comment", comment);
   try {
-    shell ||= readFile(join(process.cwd(), "dist", "index.html"), "utf8");
+    shell || (shell = readFile(join(process.cwd(), "dist", "index.html"), "utf8"));
     const [html, preview] = await Promise.all([shell, resolvePreview(url)]);
     return new Response(renderPreview(html, preview), { headers: {
       "Content-Type": "text/html; charset=utf-8",
