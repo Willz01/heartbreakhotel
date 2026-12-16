@@ -1,1 +1,25 @@
-{"buildCommand":"npm run build","outputDirectory":"dist","framework":"vite","rewrites":[{"source":"/((?!assets/).*)","destination":"/index.html"}]}
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "rewrites": [
+    {
+      "source": "/story/:id",
+      "destination": "/api/share?path=/story/:id"
+    },
+    {
+      "source": "/profile/:id",
+      "destination": "/api/share?path=/profile/:id"
+    },
+    {
+      "source": "/((?!assets/|api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "functions": {
+    "api/share.ts": {
+      "includeFiles": "dist/index.html",
+      "maxDuration": 10
+    }
+  }
+}
